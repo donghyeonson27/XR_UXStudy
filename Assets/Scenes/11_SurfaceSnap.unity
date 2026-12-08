@@ -523,7 +523,7 @@ MonoBehaviour:
   trialsPerBlock: 3
   restTime: 1.5
   station: {fileID: 1239459256}
-  virtualTable: {fileID: 1783535504}
+  tableCollider: {fileID: 1783535507}
   artwork: {fileID: 1080273}
   artworkRenderer: {fileID: 1080272}
   grabInteractable: {fileID: 889952687}
@@ -532,10 +532,6 @@ MonoBehaviour:
   targetRenderer: {fileID: 719019054}
   prompt: {fileID: 225689332}
   head: {fileID: 1672224911}
-  passthrough: {fileID: 1462181760}
-  virtualRoom:
-  - {fileID: 359384496}
-  - {fileID: 542081996}
   stationDistance: 0.45
   stationDrop: 0.5
   snapRange: 0.1
@@ -619,7 +615,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2168,7 +2164,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
-  m_AdditionalShaderChannelsFlag: 0
+  m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -3555,23 +3551,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d952c175ec3c6554199fd744548ce50a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1001 &1100000001
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 984354080134106425, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
-      propertyPath: m_Name
-      value: MRUK
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3586,4 +3565,3 @@ SceneRoots:
   - {fileID: 1239459256}
   - {fileID: 1080273}
   - {fileID: 223443037}
-  - {fileID: 1100000001}

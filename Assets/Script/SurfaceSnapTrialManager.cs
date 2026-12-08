@@ -1,6 +1,5 @@
 using System.Collections;
 using System.IO;
-using Meta.XR.MRUtilityKit;
 using Oculus.Interaction;
 using Oculus.Interaction.Grab;
 using Oculus.Interaction.HandGrab;
@@ -18,8 +17,8 @@ public class SurfaceSnapTrialManager : MonoBehaviour
     [SerializeField] private float restTime = 1.5f; //과제 사이 쉬는 시간
 
     //연결할 오브젝트
-    [SerializeField] private Transform station; //GrabStation (시작·목표 표시와 안내문)
-    [SerializeField] private GameObject virtualTable; //5주차 가상 테이블 (실제 책상을 찾으면 숨김)
+    [SerializeField] private Transform station; //GrabStation (테이블, 시작·목표 표시, 안내문)
+    [SerializeField] private Collider tableCollider; //전시 테이블의 콜라이더 (스냅할 표면)
     [SerializeField] private Transform artwork; //옮길 작품 오브제
     [SerializeField] private Renderer artworkRenderer; //오브제 색
     [SerializeField] private HandGrabInteractable grabInteractable; //오브제의 Hand Grab
@@ -29,13 +28,9 @@ public class SurfaceSnapTrialManager : MonoBehaviour
     [SerializeField] private TMP_Text prompt; //지시문
     [SerializeField] private Transform head; //CenterEyeAnchor
 
-    //패스스루
-    [SerializeField] private GameObject passthrough; //[BuildingBlock] Passthrough
-    [SerializeField] private GameObject[] virtualRoom; //가상 배경 (패스스루일 때 숨김)
-
-    //책상 찾기
+    //테이블 위치
     [SerializeField] private float stationDistance = 0.45f; //머리 앞 거리
-    [SerializeField] private float stationDrop = 0.5f; //책상을 못 찾았을 때 가상 테이블 높이
+    [SerializeField] private float stationDrop = 0.5f; //눈높이보다 낮추는 값 (테이블 높이)
 
     //표면 스냅
     [SerializeField] private float snapRange = 0.1f; //표면에서 이 거리 안에서 놓으면 붙음
@@ -57,7 +52,6 @@ public class SurfaceSnapTrialManager : MonoBehaviour
     private bool blockRunning; //블록 진행 중인지
     private bool measuring; //과제 측정 중인지
     private PlacementCondition condition; //지금 배치 방식
-    private bool onRealTable; //실제 책상 위에 올렸는지 (못 찾으면 가상 테이블)
 
     //과제 기록
     private int trial; //블록 안에서 몇 번째 과제인지
@@ -72,15 +66,8 @@ public class SurfaceSnapTrialManager : MonoBehaviour
         //CSV 파일이 없으면 첫 줄(항목 이름) 만들기
         logPath = Path.Combine(Application.persistentDataPath, "surfacesnap_log.csv");
         if (!File.Exists(logPath))
-            File.AppendAllText(logPath, "participant,block,condition,trial,timeSec,regrabs,realTable\n");
+            File.AppendAllText(logPath, "participant,block,condition,trial,timeSec,regrabs\n");
         Debug.Log("저장 위치 : " + logPath);
-
-        //패스스루 켜기 : 가상 배경을 숨기고 카메라 배경을 투명하게
-        passthrough.SetActive(true);
-        foreach (GameObject item in virtualRoom) item.SetActive(false);
-        Camera eye = head.GetComponent<Camera>();
-        eye.clearFlags = CameraClearFlags.SolidColor;
-        eye.backgroundColor = Color.clear;
 
         targetColor = targetRenderer.material.color;
         grabInteractable.InjectSupportedGrabTypes(GrabTypeFlags.All); //두 조건 모두 같은 잡기
@@ -132,50 +119,26 @@ public class SurfaceSnapTrialManager : MonoBehaviour
         else artworkRenderer.material.color = normalColor;
     }
 
-    //실제 책상 위에 시작·목표 표시 놓기
+    //테이블을 머리 위치 기준으로 배치 (5주차와 같음)
     void PlaceStation()
     {
         Vector3 forward = head.forward;
         forward.y = 0; //고개를 숙이고 있어도 수평 방향 기준으로
         forward.Normalize();
 
-        //머리 앞 45cm 지점에서 아래로 레이를 쏴서 책상 윗면 찾기
-        Vector3 from = head.position + forward * stationDistance;
-        onRealTable = FindSurface(from, 2f, out Vector3 surface);
-
-        if (onRealTable) station.position = surface;
-        else station.position = from + Vector3.down * stationDrop; //못 찾으면 5주차처럼 가상 테이블
-
-        station.rotation = Quaternion.LookRotation(forward);
-        virtualTable.SetActive(!onRealTable);
+        station.position = head.position + forward * stationDistance + Vector3.down * stationDrop;
+        station.rotation = Quaternion.LookRotation(forward); //테이블이 기울지 않게 수평으로
     }
 
-    //from에서 아래로 레이를 쏴서 위를 향한 면 찾기 (바닥 제외)
-    bool FindSurface(Vector3 from, float maxDistance, out Vector3 point)
+    //놓은 자리 바로 아래(또는 위)의 테이블 면 찾기
+    bool FindSurfaceNear(Vector3 bottom, out Vector3 point)
     {
-        point = Vector3.zero;
-        MRUKRoom room = MRUK.Instance != null ? MRUK.Instance.GetCurrentRoom() : null;
-        if (room == null) return false;
+        //작품 밑면보다 snapRange 위에서 아래로 레이 → 떠 있어도, 파묻혀 있어도 찾음
+        Ray ray = new Ray(bottom + Vector3.up * snapRange, Vector3.down);
+        bool hit = tableCollider.Raycast(ray, out RaycastHit hitInfo, snapRange * 2f); //테이블 콜라이더만 검사
 
-        Ray ray = new Ray(from, Vector3.down);
-        if (!room.Raycast(ray, maxDistance, out RaycastHit hit, out MRUKAnchor anchor)) return false;
-        if (anchor.HasAnyLabel(MRUKAnchor.SceneLabels.FLOOR)) return false; //바닥은 제외
-        if (hit.normal.y < 0.9f) return false; //위를 향한 면만 (벽, 옆면 제외)
-
-        point = hit.point;
-        return true;
-    }
-
-    //놓은 자리 바로 아래(또는 위)의 표면 높이 찾기
-    bool FindSurfaceNear(Vector3 position, out Vector3 point)
-    {
-        //실제 책상 : 작품보다 snapRange 위에서 아래로 레이
-        if (onRealTable)
-            return FindSurface(position + Vector3.up * snapRange, snapRange * 2f, out point);
-
-        //가상 테이블 : 테이블 윗면 높이를 그대로 사용
-        point = new Vector3(position.x, station.position.y, position.z);
-        return Mathf.Abs(position.y - station.position.y) < snapRange;
+        point = hit ? hitInfo.point : Vector3.zero;
+        return hit;
     }
 
     //놓는 순간 표면에 붙이고 반듯하게 세우기
@@ -311,7 +274,7 @@ public class SurfaceSnapTrialManager : MonoBehaviour
     //CSV에 한 줄 저장
     void WriteLog(float taskTime)
     {
-        string line = $"{participantNumber},{block + 1},{condition},{trial},{taskTime:F3},{regrabs},{onRealTable}";
+        string line = $"{participantNumber},{block + 1},{condition},{trial},{taskTime:F3},{regrabs}";
         File.AppendAllText(logPath, line + "\n");
     }
 }
